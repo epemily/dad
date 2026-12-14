@@ -91,7 +91,7 @@ function updateDisplay() {
     } else if (position < 180000) {
 
         display.className = "message";
-        display.textContent = "Hello";
+        display.textContent = "Dana, you're in the Atrium building in State College, Pennsylvania ";
 
     } else {
 
@@ -143,6 +143,7 @@ async function loadSchedule() {
     }
 }    
 // Update every second so minute changes occur promptly
+loadSchedule();    
 updateDisplay();
 setInterval(updateDisplay, 1000);
 </script>
