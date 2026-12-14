@@ -43,47 +43,105 @@
 
 <script>
 const display = document.getElementById("display");
+   
+const SHEET_URL =
+  "https://docs.google.com/spreadsheets/d/1L9zyRgnU1Yj-lAkxk5bbcz-v2-vSsJxKMK2xArCSs0I/gviz/tq?tqx=out:json&sheet=Schedule";
+let todaySchedule = "No schedule available";
 
 function updateDisplay() {
+
     const now = new Date();
 
-    // 3-minute cycle (180 seconds total)
-    const phase = Math.floor((Date.now() % 180000) / 60000);
+    // Fixed screens:
+    // Time = 60 sec
+    // Date = 60 sec
+    // Hello = 60 sec
+    //
+    // Then each schedule entry = 15 sec
 
-    switch (phase) {
-        case 0:
-            // Time screen
-            display.className = "time";
-            display.textContent = now.toLocaleTimeString([], {
-                hour: "numeric",
-                minute: "2-digit"
-            });
-            break;
+    const fixedDuration = 180000;
+    const scheduleDuration = todaySchedule.length * 15000;
+    const totalCycle = fixedDuration + scheduleDuration;
 
-        case 1:
-            // Day + Date screen
-            display.className = "date";
+    const position = Date.now() % totalCycle;
 
-            const weekday = now.toLocaleDateString([], {
-                weekday: "long"
-            });
+    if (position < 60000) {
 
-            const date = now.toLocaleDateString([], {
-                month: "long",
-                day: "numeric"
-            });
+        display.className = "time";
+        display.textContent = now.toLocaleTimeString([], {
+            hour: "numeric",
+            minute: "2-digit"
+        });
 
-            display.innerHTML = `${weekday}<br>${date}`;
-            break;
+    } else if (position < 120000) {
 
-        case 2:
-            // Message screen
-            display.className = "message";
-            display.textContent = "Hello";
-            break;
+        display.className = "date";
+
+        const weekday = now.toLocaleDateString([], {
+            weekday: "long"
+        });
+
+        const date = now.toLocaleDateString([], {
+            month: "long",
+            day: "numeric"
+        });
+
+        display.innerHTML = `${weekday}<br>${date}`;
+
+    } else if (position < 180000) {
+
+        display.className = "message";
+        display.textContent = "Hello";
+
+    } else {
+
+        const scheduleOffset = position - 180000;
+
+        const itemIndex = Math.floor(scheduleOffset / 15000);
+
+        display.className = "message";
+        display.textContent =
+            todaySchedule[itemIndex];
     }
 }
 
+async function loadSchedule() {
+    try {
+        const response = await fetch(SHEET_URL);
+        const text = await response.text();
+
+        const json = JSON.parse(
+            text.substring(47).slice(0, -2)
+        );
+
+        const rows = json.table.rows;
+
+        const dayColumn = new Date().getDay();
+
+        const entries = [];
+
+        for (const row of rows) {
+            const cell = row.c[dayColumn];
+
+            if (cell && cell.v) {
+                const value = String(cell.v).trim();
+
+                if (value.length > 0) {
+                    entries.push(value);
+                }
+            }
+        }
+
+        todaySchedule =
+            entries.length > 0
+                ? entries
+                : ["No scheduled items"];
+    }
+    catch (err) {
+        console.error(err);
+        todaySchedule = ["Schedule unavailable"];
+    }
+}    
 // Update every second so minute changes occur promptly
 updateDisplay();
 setInterval(updateDisplay, 1000);
