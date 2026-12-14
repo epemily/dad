@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Clock and Hello</title>
+<title>Clock Display</title>
 
 <style>
     body {
@@ -15,12 +15,25 @@
         background: #000;
         color: #fff;
         font-family: Arial, Helvetica, sans-serif;
+        text-align: center;
     }
 
     #display {
-        font-size: min(15vw, 12rem);
         font-weight: bold;
-        text-align: center;
+        line-height: 1.2;
+        padding: 1rem;
+    }
+
+    .time {
+        font-size: min(18vw, 12rem);
+    }
+
+    .date {
+        font-size: min(12vw, 8rem);
+    }
+
+    .message {
+        font-size: min(18vw, 12rem);
     }
 </style>
 </head>
@@ -29,22 +42,51 @@
 <div id="display"></div>
 
 <script>
-const display = document.getElementById('display');
+const display = document.getElementById("display");
 
-function update() {
-    const cycle = 20000; // 20 seconds total
-    const elapsed = Date.now() % cycle;
+function updateDisplay() {
+    const now = new Date();
 
-    if (elapsed < 10000) {
-        const now = new Date();
-        display.textContent = now.toLocaleTimeString();
-    } else {
-        display.textContent = "hello";
+    // 3-minute cycle (180 seconds total)
+    const phase = Math.floor((Date.now() % 180000) / 60000);
+
+    switch (phase) {
+        case 0:
+            // Time screen
+            display.className = "time";
+            display.textContent = now.toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit"
+            });
+            break;
+
+        case 1:
+            // Day + Date screen
+            display.className = "date";
+
+            const weekday = now.toLocaleDateString([], {
+                weekday: "long"
+            });
+
+            const date = now.toLocaleDateString([], {
+                month: "long",
+                day: "numeric"
+            });
+
+            display.innerHTML = `${weekday}<br>${date}`;
+            break;
+
+        case 2:
+            // Message screen
+            display.className = "message";
+            display.textContent = "Hello";
+            break;
     }
 }
 
-update();
-setInterval(update, 1000);
+// Update every second so minute changes occur promptly
+updateDisplay();
+setInterval(updateDisplay, 1000);
 </script>
 
 </body>
