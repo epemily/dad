@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Clock Display</title>
+<title>Display Board</title>
 
 <style>
     body {
@@ -16,12 +16,15 @@
         color: #fff;
         font-family: Arial, Helvetica, sans-serif;
         text-align: center;
+        overflow: hidden;
     }
 
     #display {
         font-weight: bold;
         line-height: 1.2;
-        padding: 1rem;
+        padding: 2rem;
+        max-width: 90vw;
+        word-wrap: break-word;
     }
 
     .time {
@@ -33,7 +36,7 @@
     }
 
     .message {
-        font-size: min(18vw, 12rem);
+        font-size: min(10vw, 6rem);
     }
 </style>
 </head>
@@ -43,10 +46,58 @@
 
 <script>
 const display = document.getElementById("display");
-   
+
 const SHEET_URL =
-  "https://docs.google.com/spreadsheets/d/1L9zyRgnU1Yj-lAkxk5bbcz-v2-vSsJxKMK2xArCSs0I/gviz/tq?tqx=out:json&sheet=Schedule";
-let todaySchedule = "No schedule available";
+    "https://docs.google.com/spreadsheets/d/1L9zyRgnU1Yj-lAkxk5bbcz-v2-vSsJxKMK2xArCSs0I/gviz/tq?tqx=out:json&sheet=Schedule";
+
+let todaySchedule = ["Loading schedule..."];
+
+async function loadSchedule() {
+    try {
+        const response = await fetch(SHEET_URL);
+        const text = await response.text();
+
+        const json = JSON.parse(
+            text.substring(47).slice(0, -2)
+        );
+
+        const rows = json.table.rows;
+
+        // Sunday=0, Monday=1, ... Saturday=6
+        const dayColumn = new Date().getDay();
+
+        const entries = [];
+
+        // Start at row 2, skipping headers
+        for (let i = 1; i < rows.length; i++) {
+
+            const row = rows[i];
+
+            if (!row.c || !row.c[dayColumn]) {
+                continue;
+            }
+
+            const value = String(row.c[dayColumn].v).trim();
+
+            if (value.length > 0) {
+                entries.push(value);
+            }
+        }
+
+        todaySchedule =
+            entries.length > 0
+                ? entries
+                : ["No scheduled items"];
+
+        console.log("Schedule loaded:", todaySchedule);
+
+    } catch (err) {
+
+        console.error("Schedule load failed:", err);
+
+        todaySchedule = ["Schedule unavailable"];
+    }
+}
 
 function updateDisplay() {
 
@@ -55,9 +106,8 @@ function updateDisplay() {
     // Fixed screens:
     // Time = 60 sec
     // Date = 60 sec
-    // Hello = 60 sec
-    //
-    // Then each schedule entry = 15 sec
+    // Message = 60 sec
+    // Each schedule item = 15 sec
 
     const fixedDuration = 180000;
     const scheduleDuration = todaySchedule.length * 15000;
@@ -65,15 +115,20 @@ function updateDisplay() {
 
     const position = Date.now() % totalCycle;
 
+    // Screen 1: Time
     if (position < 60000) {
 
         display.className = "time";
+
         display.textContent = now.toLocaleTimeString([], {
             hour: "numeric",
             minute: "2-digit"
         });
 
-    } else if (position < 120000) {
+    }
+
+    // Screen 2: Day + Date
+    else if (position < 120000) {
 
         display.className = "date";
 
@@ -87,65 +142,41 @@ function updateDisplay() {
         });
 
         display.innerHTML = `${weekday}<br>${date}`;
+    }
 
-    } else if (position < 180000) {
+    // Screen 3: Custom Message
+    else if (position < 180000) {
 
         display.className = "message";
-        display.textContent = "Dana, you're in the Atrium building in State College, Pennsylvania ";
 
-    } else {
+        display.textContent =
+            "Dana, you're in the Atrium building in State College, Pennsylvania";
+    }
+
+    // Schedule Screens
+    else {
 
         const scheduleOffset = position - 180000;
 
-        const itemIndex = Math.floor(scheduleOffset / 15000);
+        const itemIndex =
+            Math.floor(scheduleOffset / 15000);
 
         display.className = "message";
+
         display.textContent =
-            todaySchedule[itemIndex];
+            todaySchedule[itemIndex] || "";
     }
 }
 
-async function loadSchedule() {
-    try {
-        const response = await fetch(SHEET_URL);
-        const text = await response.text();
-
-        const json = JSON.parse(
-            text.substring(47).slice(0, -2)
-        );
-
-        const rows = json.table.rows;
-
-        const dayColumn = new Date().getDay();
-
-        const entries = [];
-
-        for (const row of rows) {
-            const cell = row.c[dayColumn];
-
-            if (cell && cell.v) {
-                const value = String(cell.v).trim();
-
-                if (value.length > 0) {
-                    entries.push(value);
-                }
-            }
-        }
-
-        todaySchedule =
-            entries.length > 0
-                ? entries
-                : ["No scheduled items"];
-    }
-    catch (err) {
-        console.error(err);
-        todaySchedule = ["Schedule unavailable"];
-    }
-}    
-// Update every second so minute changes occur promptly
-loadSchedule();    
+// Initial load
+loadSchedule();
 updateDisplay();
+
+// Update visible display every second
 setInterval(updateDisplay, 1000);
+
+// Refresh sheet every 5 minutes
+setInterval(loadSchedule, 300000);
 </script>
 
 </body>
