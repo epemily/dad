@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clock and Hello</title>
+
+<style>
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #000;
+        color: #fff;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+
+    #display {
+        font-size: min(15vw, 12rem);
+        font-weight: bold;
+        text-align: center;
+    }
+</style>
+</head>
+<body>
+
+<div id="display"></div>
+
+<script>
+const display = document.getElementById('display');
+
+function update() {
+    const cycle = 20000; // 20 seconds total
+    const elapsed = Date.now() % cycle;
+
+    if (elapsed < 10000) {
+        const now = new Date();
+        display.textContent = now.toLocaleTimeString();
+    } else {
+        display.textContent = "hello";
+    }
+}
+
+update();
+setInterval(update, 1000);
+</script>
+
+</body>
+</html>
