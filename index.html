@@ -37,6 +37,7 @@ body{
     max-width:90vw;
     line-height:1.2;
     font-weight:bold;
+    white-space: pre-wrap;
 }
 
 .time{
@@ -658,6 +659,10 @@ function runDayMode(){
 
         display.className =
             "schedule";
+
+     display.textContent =
+    "Schedule\n\n" +
+    (scheduleItems[index] || "");
 
         display.innerHTML =
             "Schedule<br><br>" +
