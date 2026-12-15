@@ -3,186 +3,852 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Display Board</title>
+
+<title>Dana Display Board</title>
 
 <style>
-    body {
-        margin: 0;
-        height: 100vh;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        background: #000;
-        color: #fff;
-        font-family: Arial, Helvetica, sans-serif;
-        text-align: center;
-        overflow: hidden;
-    }
 
-    #display {
-        font-weight: bold;
-        line-height: 1.2;
-        padding: 2rem;
-        max-width: 90vw;
-        word-wrap: break-word;
-    }
+*{
+    box-sizing:border-box;
+}
 
-    /* Larger time */
-    .time {
-        font-size: min(24vw, 16rem);
-    }
+html,
+body{
+    margin:0;
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:#000;
+    color:#fff;
+    font-family:Arial, Helvetica, sans-serif;
+}
 
-    .date {
-        font-size: min(12vw, 8rem);
-    }
+#content{
+    width:100vw;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    padding:2rem;
+}
 
-    /* Smaller message/schedule text */
-    .message {
-        font-size: min(7vw, 4rem);
-    }
+#display{
+    max-width:90vw;
+    line-height:1.2;
+    font-weight:bold;
+}
+
+.time{
+    font-size:min(24vw,16rem);
+    color:white;
+}
+
+.timeNight{
+    font-size:min(30vw,20rem);
+    color:#666;
+}
+
+.date{
+    font-size:min(12vw,8rem);
+    color:white;
+}
+
+.message{
+    font-size:min(7vw,4rem);
+}
+
+.schedule{
+    color:yellow;
+    font-size:min(7vw,4rem);
+}
+
+.whereis{
+    color:#7fd4ff;
+    font-size:min(7vw,4rem);
+}
+
+#videoContainer{
+    display:none;
+    width:100vw;
+    height:100vh;
+}
+
+#videoFrame{
+    width:100%;
+    height:100%;
+    border:none;
+}
+
+.nightBackground{
+    background:black;
+}
+
+.dayBackground{
+    background:black;
+}
+
 </style>
+
 </head>
+
 <body>
 
-<div id="display"></div>
+<div id="content">
+    <div id="display"></div>
+</div>
+
+<div id="videoContainer">
+    <iframe
+        id="videoFrame"
+        allow="autoplay; encrypted-media"
+        allowfullscreen>
+    </iframe>
+</div>
 
 <script>
-const display = document.getElementById("display");
 
-const SHEET_URL =
-    "https://docs.google.com/spreadsheets/d/1L9zyRgnU1Yj-lAkxk5bbcz-v2-vSsJxKMK2xArCSs0I/gviz/tq?tqx=out:json&sheet=Schedule";
+// =====================================================
+// CONFIGURATION
+// =====================================================
 
-let todaySchedule = ["Loading schedule..."];
+const SPREADSHEET_ID =
+"1L9zyRgnU1Yj-lAkxk5bbcz-v2-vSsJxKMK2xArCSs0I";
 
-async function loadSchedule() {
-    try {
-        const response = await fetch(SHEET_URL);
-        const text = await response.text();
+const SCHEDULE_URL =
+`https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=Schedule`;
 
-        const json = JSON.parse(
-            text.substring(47).slice(0, -2)
-        );
+const WHEREIS_URL =
+`https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=WhereIs`;
 
-        const rows = json.table.rows;
+const JEFF_PLAYLIST =
+"PLApv4aPN0HUA";
 
-        // Sunday=0, Monday=1, ... Saturday=6
-        const dayColumn = new Date().getDay();
+const NATURE_PLAYLIST =
+"PLXfBHkRSVtUA";
+
+const CALM_PLAYLIST =
+"PLQNlWhrSiiFg";
+
+const display =
+document.getElementById("display");
+
+const content =
+document.getElementById("content");
+
+const videoContainer =
+document.getElementById("videoContainer");
+
+const videoFrame =
+document.getElementById("videoFrame");
+
+let scheduleItems =
+["Loading Schedule..."];
+
+let whereIsItems =
+[
+    {
+        line1:"Loading",
+        line2:"WhereIs"
+    }
+];
+
+// =====================================================
+// GOOGLE SHEETS HELPERS
+// =====================================================
+
+async function fetchSheet(url){
+
+    const response =
+        await fetch(url);
+
+    const text =
+        await response.text();
+
+    return JSON.parse(
+        text.substring(47).slice(0,-2)
+    );
+}
+
+// =====================================================
+// LOAD SCHEDULE TAB
+// HEADER ROW EXISTS
+// START AT ROW 2
+// =====================================================
+
+async function loadSchedule(){
+
+    try{
+
+        const json =
+            await fetchSheet(
+                SCHEDULE_URL
+            );
+
+        const rows =
+            json.table.rows;
+
+        const todayColumn =
+            new Date().getDay();
 
         const entries = [];
 
-        // Skip header row and start at row 2
-        for (let i = 1; i < rows.length; i++) {
+        for(
+            let i = 1;
+            i < rows.length;
+            i++
+        ){
 
-            const row = rows[i];
+            const row =
+                rows[i];
 
-            if (!row.c || !row.c[dayColumn]) {
-                continue;
-            }
+            if(
+                row.c &&
+                row.c[todayColumn] &&
+                row.c[todayColumn].v
+            ){
 
-            const value = String(row.c[dayColumn].v).trim();
+                const value =
+                    String(
+                        row.c[todayColumn].v
+                    ).trim();
 
-            if (value.length > 0) {
-                entries.push(value);
+                if(
+                    value.length > 0
+                ){
+                    entries.push(
+                        value
+                    );
+                }
             }
         }
 
-        todaySchedule =
-            entries.length > 0
-                ? entries
-                : ["No scheduled items"];
+        scheduleItems =
+            entries.length
+            ? entries
+            : ["No Schedule Items"];
 
-        console.log("Schedule loaded:", todaySchedule);
+    }
 
-    } catch (err) {
+    catch(error){
 
-        console.error("Schedule load failed:", err);
+        console.error(
+            error
+        );
 
-        todaySchedule = ["Schedule unavailable"];
+        scheduleItems =
+        [
+            "Schedule Unavailable"
+        ];
+
     }
 }
 
-function updateDisplay() {
+// =====================================================
+// LOAD WHEREIS TAB
+// NO HEADER ROW
+// =====================================================
 
-    const now = new Date();
+async function loadWhereIs(){
 
-    // Time = 60 sec
-    // Date = 60 sec
-    // Message = 60 sec
-    // Schedule items = 15 sec each
+    try{
 
-    const fixedDuration = 180000;
-    const scheduleDuration = todaySchedule.length * 15000;
-    const totalCycle = fixedDuration + scheduleDuration;
+        const json =
+            await fetchSheet(
+                WHEREIS_URL
+            );
 
-    const position = Date.now() % totalCycle;
+        const rows =
+            json.table.rows;
 
-    // Screen 1: Time
-    if (position < 60000) {
+        const items = [];
 
-        display.className = "time";
-        display.style.color = "white";
+        for(
+            let i=0;
+            i<rows.length;
+            i++
+        ){
 
-        display.textContent = now.toLocaleTimeString([], {
-            hour: "numeric",
-            minute: "2-digit"
-        });
+            const row =
+                rows[i];
+
+            const line1 =
+                row.c?.[0]?.v ?? "";
+
+            const line2 =
+                row.c?.[1]?.v ?? "";
+
+            if(
+                line1 ||
+                line2
+            ){
+
+                items.push({
+                    line1:
+                        String(
+                            line1
+                        ),
+                    line2:
+                        String(
+                            line2
+                        )
+                });
+
+            }
+        }
+
+        whereIsItems =
+            items.length
+            ? items
+            :
+            [
+                {
+                    line1:"WhereIs",
+                    line2:"Empty"
+                }
+            ];
+
     }
 
-    // Screen 2: Day + Date
-    else if (position < 120000) {
+    catch(error){
 
-        display.className = "date";
-        display.style.color = "white";
+        console.error(
+            error
+        );
 
-        const weekday = now.toLocaleDateString([], {
-            weekday: "long"
-        });
+        whereIsItems =
+        [
+            {
+                line1:"WhereIs",
+                line2:"Unavailable"
+            }
+        ];
 
-        const date = now.toLocaleDateString([], {
-            month: "long",
-            day: "numeric"
-        });
-
-        display.innerHTML = `${weekday}<br>${date}`;
     }
 
-    // Screen 3: Custom Message
-    else if (position < 180000) {
+}
 
-        display.className = "message";
-        display.style.color = "white";
+// =====================================================
+// MODE DETECTION
+// =====================================================
+
+function currentMinuteOfDay(){
+
+    const now =
+        new Date();
+
+    return (
+        now.getHours() * 60 +
+        now.getMinutes()
+    );
+
+}
+
+function getMode(){
+
+    const minute =
+        currentMinuteOfDay();
+
+    // 8:00 PM - 7:00 AM
+
+    if(
+        minute >= 1200 ||
+        minute < 420
+    ){
+        return "night";
+    }
+
+    // 7:00 AM - 9:30 AM
+
+    if(
+        minute >= 420 &&
+        minute < 570
+    ){
+        return "day";
+    }
+
+    // 9:30 AM - 1:00 PM
+
+    if(
+        minute >= 570 &&
+        minute < 780
+    ){
+        return "jeff";
+    }
+
+    // 1:00 PM - 3:00 PM
+
+    if(
+        minute >= 780 &&
+        minute < 900
+    ){
+        return "day";
+    }
+
+    // 3:00 PM - 5:00 PM
+
+    if(
+        minute >= 900 &&
+        minute < 1020
+    ){
+        return "nature";
+    }
+
+    // 5:00 PM - 7:00 PM
+
+    if(
+        minute >= 1020 &&
+        minute < 1140
+    ){
+        return "day";
+    }
+
+    // 7:00 PM - 8:00 PM
+
+    if(
+        minute >= 1140 &&
+        minute < 1200
+    ){
+        return "calm";
+    }
+
+    return "night";
+
+}
+
+// =====================================================
+// DISPLAY HELPERS
+// =====================================================
+
+function showDisplay(){
+
+    content.style.display =
+        "flex";
+
+    videoContainer.style.display =
+        "none";
+}
+
+function showVideo(url){
+
+    content.style.display =
+        "none";
+
+    videoContainer.style.display =
+        "block";
+
+    if(
+        videoFrame.src !==
+        url
+    ){
+        videoFrame.src =
+            url;
+    }
+}
+
+function showTime(
+
+    night = false
+
+){
+
+    showDisplay();
+
+    if(
+        night
+    ){
+
+        document.body.className =
+            "nightBackground";
+
+        display.className =
+            "timeNight";
+
+    }
+    else{
+
+        document.body.className =
+            "dayBackground";
+
+        display.className =
+            "time";
+    }
+
+    const now =
+        new Date();
+
+    display.textContent =
+        now.toLocaleTimeString(
+            [],
+            {
+                hour:"numeric",
+                minute:"2-digit"
+            }
+        );
+
+}
+
+function showDate(){
+
+    showDisplay();
+
+    document.body.className =
+        "dayBackground";
+
+    display.className =
+        "date";
+
+    const now =
+        new Date();
+
+    const day =
+        now.toLocaleDateString(
+            [],
+            {
+                weekday:"long"
+            }
+        );
+
+    const date =
+        now.toLocaleDateString(
+            [],
+            {
+                month:"long",
+                day:"numeric"
+            }
+        );
+
+    display.innerHTML =
+        day +
+        "<br>" +
+        date;
+
+}
+
+// =====================================================
+// NIGHT MODE
+//
+// Clock 10 min
+// Breakfast 30 sec
+// Call Button 30 sec
+// Phone 30 sec
+// =====================================================
+
+function runNightMode(){
+
+    const cycle =
+        690000;
+
+    const position =
+        Date.now() %
+        cycle;
+
+    if(
+        position <
+        600000
+    ){
+
+        showTime(true);
+        return;
+
+    }
+
+    showDisplay();
+
+    display.className =
+        "message";
+
+    display.style.color =
+        "#777";
+
+    if(
+        position <
+        630000
+    ){
 
         display.textContent =
-            "Dana, you're in the Atrium building in State College, Pennsylvania";
+            "Breakfast will be delivered at 8 am";
+
+        return;
+
     }
 
-    // Schedule Screens
-    else {
+    if(
+        position <
+        660000
+    ){
 
-        const scheduleOffset = position - 180000;
+        display.textContent =
+            "Use the call-button if you need help.";
 
-        const itemIndex =
-            Math.floor(scheduleOffset / 15000);
+        return;
 
-        display.className = "message";
-        display.style.color = "yellow";
-
-        const item = todaySchedule[itemIndex] || "";
-
-        display.innerHTML =
-            "Schedule<br><br>" + item;
     }
+
+    display.textContent =
+        "Your phone is on the table at your right.";
+
 }
 
-// Initial load
-loadSchedule();
-updateDisplay();
+// =====================================================
+// DAY ROTATION
+//
+// Time = 60 sec
+// Date = 60 sec
+// Schedule Items = 15 sec each
+// WhereIs Items = 20 sec each
+// =====================================================
 
-// Refresh display every second
-setInterval(updateDisplay, 1000);
+function runDayMode(){
 
-// Refresh Google Sheet every 5 minutes
-setInterval(loadSchedule, 300000);
+    const scheduleTime =
+        scheduleItems.length *
+        15000;
+
+    const whereTime =
+        whereIsItems.length *
+        20000;
+
+    const cycle =
+        60000 +
+        60000 +
+        scheduleTime +
+        whereTime;
+
+    const position =
+        Date.now() %
+        cycle;
+
+    if(
+        position <
+        60000
+    ){
+
+        showTime(false);
+        return;
+
+    }
+
+    if(
+        position <
+        120000
+    ){
+
+        showDate();
+        return;
+
+    }
+
+    let offset =
+        position -
+        120000;
+
+    if(
+        offset <
+        scheduleTime
+    ){
+
+        const index =
+            Math.floor(
+                offset /
+                15000
+            );
+
+        showDisplay();
+
+        display.className =
+            "schedule";
+
+        display.innerHTML =
+            "Schedule<br><br>" +
+            (
+                scheduleItems[
+                    index
+                ] ||
+                ""
+            );
+
+        return;
+
+    }
+
+    offset -=
+        scheduleTime;
+        // ==============================
+    // WHEREIS ROTATION
+    // ==============================
+
+    const whereIndex =
+        Math.floor(
+            offset / 20000
+        );
+
+    const item =
+        whereIsItems[
+            whereIndex
+        ] ||
+        {
+            line1:"",
+            line2:""
+        };
+
+    showDisplay();
+
+    display.className =
+        "whereis";
+
+    display.innerHTML =
+        item.line1 +
+        "<br><br>" +
+        item.line2;
+
+}
+
+// =====================================================
+// PLAYLIST HELPERS
+// =====================================================
+
+function playlistUrl(
+    playlistId
+){
+
+    return (
+        "https://www.youtube.com/embed/videoseries" +
+        "?list=" +
+        playlistId +
+        "&autoplay=1" +
+        "&loop=1" +
+        "&rel=0" +
+        "&controls=1" +
+        "&modestbranding=1"
+    );
+
+}
+
+// =====================================================
+// PLAYLIST MODES
+// =====================================================
+
+function runJeff(){
+
+    showVideo(
+        playlistUrl(
+            JEFF_PLAYLIST
+        )
+    );
+
+}
+
+function runNature(){
+
+    showVideo(
+        playlistUrl(
+            NATURE_PLAYLIST
+        )
+    );
+
+}
+
+function runCalm(){
+
+    showVideo(
+        playlistUrl(
+            CALM_PLAYLIST
+        )
+    );
+
+}
+
+// =====================================================
+// MAIN UPDATE LOOP
+// =====================================================
+
+function updateDisplay(){
+
+    const mode =
+        getMode();
+
+    switch(
+        mode
+    ){
+
+        case "night":
+
+            runNightMode();
+            break;
+
+        case "day":
+
+            runDayMode();
+            break;
+
+        case "jeff":
+
+            runJeff();
+            break;
+
+        case "nature":
+
+            runNature();
+            break;
+
+        case "calm":
+
+            runCalm();
+            break;
+
+    }
+
+}
+
+// =====================================================
+// INITIALIZATION
+// =====================================================
+
+async function initialize(){
+
+    await loadSchedule();
+
+    await loadWhereIs();
+
+    updateDisplay();
+
+}
+
+initialize();
+
+// =====================================================
+// UPDATE LOOPS
+// =====================================================
+
+// update display every second
+
+setInterval(
+    updateDisplay,
+    1000
+);
+
+// refresh schedule every 5 minutes
+
+setInterval(
+    loadSchedule,
+    300000
+);
+
+// refresh whereis every 5 minutes
+
+setInterval(
+    loadWhereIs,
+    300000
+);
+
+// force time-of-day mode checks
+
+setInterval(
+    updateDisplay,
+    15000
+);
+
 </script>
 
 </body>
